@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const line =
@@ -16,8 +16,20 @@ if (line.includes("\t")) {
 if (line !== line.trim()) {
   throw new Error("entry must not have leading or trailing space");
 }
+if (/[\u0000-\u001f\u007f]/.test(line)) {
+  throw new Error("entry must not contain control characters");
+}
+if (line.includes("  ")) {
+  throw new Error("entry must not contain double spaces");
+}
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), line + "\n", "utf8");
-console.log(`wrote ${line.length} characters to ${join(outDir, "entry.txt")}`);
+const payload = line + "\n";
+const tmpPath = join(outDir, ".entry.txt.tmp");
+const outPath = join(outDir, "entry.txt");
+writeFileSync(tmpPath, payload, "utf8");
+renameSync(tmpPath, outPath);
+console.log(
+  `wrote ${line.length} characters (${Buffer.byteLength(payload, "utf8")} bytes) to ${outPath}`,
+);
